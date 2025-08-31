@@ -1,6 +1,8 @@
 import os
 import json
 import logging
+import re
+from collections import Counter
 from openai import OpenAI
 
 class SummaryGenerator:
@@ -54,8 +56,10 @@ class SummaryGenerator:
             }
             
         except Exception as e:
-            logging.error(f"Summary generation failed: {str(e)}")
-            raise Exception(f"Failed to generate summary: {str(e)}")
+            logging.error(f"OpenAI summary generation failed: {str(e)}")
+            logging.info("Falling back to basic summarization")
+            # Fallback to basic summarization
+            return self._generate_fallback_summary(text, length)
     
     def _generate_main_summary(self, text, length):
         """Generate the main summary based on specified length"""
@@ -218,6 +222,224 @@ Please respond in this JSON format:
         except Exception as e:
             logging.error(f"Metadata generation failed: {str(e)}")
             # Return basic metadata if generation fails
+            return {
+                'actual_word_count': len(text.split()),
+                'estimated_reading_time_minutes': max(1, len(text.split()) // 200),
+                'main_topics': [],
+                'document_type': 'Unknown',
+                'tone': 'Unknown'
+            }
+    
+    def _generate_fallback_summary(self, text, length):
+        """Generate summary using basic text processing when OpenAI is unavailable"""
+        try:
+            logging.info("Using fallback summarization method")
+            
+            # Generate basic summary
+            main_summary = self._basic_summarize(text, length)
+            
+            # Extract basic key points
+            key_points = self._fallback_key_points(text)
+            
+            # Generate basic metadata
+            metadata = self._fallback_metadata(text)
+            
+            # Add fallback indicator
+            main_summary = f"[Basic Summary - OpenAI unavailable]\n\n{main_summary}"
+            
+            return {
+                'main_summary': main_summary,
+                'key_points': key_points,
+                'metadata': metadata,
+                'original_length': len(text),
+                'summary_length': length
+            }
+            
+        except Exception as e:
+            logging.error(f"Fallback summary generation failed: {str(e)}")
+            raise Exception(f"Both AI and fallback summarization failed: {str(e)}")
+    
+    def _basic_summarize(self, text, length):
+        """Basic text summarization using sentence scoring"""
+        try:
+            # Clean and split into sentences
+            sentences = re.split(r'[.!?]+', text)
+            sentences = [s.strip() for s in sentences if len(s.strip()) > 10]
+            
+            if len(sentences) <= 2:
+                return text
+            
+            # Score sentences based on word frequency and position
+            word_freq = self._get_word_frequencies(text)
+            sentence_scores = []
+            
+            for i, sentence in enumerate(sentences):
+                score = 0
+                words = re.findall(r'\b\w+\b', sentence.lower())
+                
+                # Score based on important words
+                for word in words:
+                    if word in word_freq and len(word) > 3:
+                        score += word_freq[word]
+                
+                # Boost score for position (first and last sentences often important)
+                if i < 2:  # First sentences
+                    score *= 1.3
+                elif i >= len(sentences) - 2:  # Last sentences
+                    score *= 1.1
+                
+                sentence_scores.append((score, sentence))
+            
+            # Sort by score and select top sentences
+            sentence_scores.sort(reverse=True)
+            
+            # Determine number of sentences based on length
+            target_sentences = {
+                'short': min(2, len(sentences)),
+                'medium': min(4, len(sentences)),
+                'long': min(6, len(sentences))
+            }.get(length, 3)
+            
+            # Select top sentences and reorder by original position
+            top_sentences = sentence_scores[:target_sentences]
+            
+            # Create summary maintaining original order
+            selected_indices = []
+            for score, sentence in top_sentences:
+                try:
+                    idx = sentences.index(sentence)
+                    selected_indices.append(idx)
+                except ValueError:
+                    continue
+            
+            selected_indices.sort()
+            summary_sentences = [sentences[i] for i in selected_indices]
+            
+            return '. '.join(summary_sentences) + '.'
+            
+        except Exception as e:
+            logging.error(f"Basic summarization failed: {str(e)}")
+            # Return first few sentences as last resort
+            sentences = re.split(r'[.!?]+', text)[:3]
+            return '. '.join(sentences) + '.'
+    
+    def _get_word_frequencies(self, text):
+        """Calculate word frequencies for scoring"""
+        words = re.findall(r'\b\w+\b', text.lower())
+        word_freq = Counter(words)
+        
+        # Remove common stop words
+        stop_words = {
+            'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 
+            'of', 'with', 'by', 'is', 'are', 'was', 'were', 'be', 'been', 'have', 
+            'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could', 'should',
+            'this', 'that', 'these', 'those', 'i', 'you', 'he', 'she', 'it', 'we', 'they'
+        }
+        
+        filtered_freq = {word: freq for word, freq in word_freq.items() 
+                        if word not in stop_words and len(word) > 2}
+        
+        return filtered_freq
+    
+    def _fallback_key_points(self, text):
+        """Extract key points using basic text analysis"""
+        try:
+            sentences = re.split(r'[.!?]+', text)
+            sentences = [s.strip() for s in sentences if len(s.strip()) > 15]
+            
+            if len(sentences) <= 3:
+                return [s + '.' for s in sentences[:3]]
+            
+            # Look for sentences with key indicators
+            key_indicators = [
+                'important', 'significant', 'key', 'main', 'primary', 'essential',
+                'critical', 'major', 'fundamental', 'notably', 'especially',
+                'particularly', 'specifically', 'therefore', 'thus', 'consequently'
+            ]
+            
+            scored_sentences = []
+            word_freq = self._get_word_frequencies(text)
+            
+            for sentence in sentences:
+                score = 0
+                lower_sentence = sentence.lower()
+                
+                # Score for key indicators
+                for indicator in key_indicators:
+                    if indicator in lower_sentence:
+                        score += 2
+                
+                # Score for frequent important words
+                words = re.findall(r'\b\w+\b', lower_sentence)
+                for word in words:
+                    if word in word_freq and len(word) > 3:
+                        score += word_freq[word] * 0.1
+                
+                # Prefer sentences with numbers/statistics
+                if re.search(r'\d+', sentence):
+                    score += 1
+                
+                scored_sentences.append((score, sentence))
+            
+            # Sort and select top points
+            scored_sentences.sort(reverse=True)
+            key_points = [sentence + '.' for score, sentence in scored_sentences[:5]]
+            
+            return key_points[:min(5, len(key_points))]
+            
+        except Exception as e:
+            logging.error(f"Fallback key points extraction failed: {str(e)}")
+            # Return first few sentences
+            sentences = re.split(r'[.!?]+', text)[:3]
+            return [s.strip() + '.' for s in sentences if len(s.strip()) > 10]
+    
+    def _fallback_metadata(self, text):
+        """Generate basic metadata using text analysis"""
+        try:
+            words = len(text.split())
+            reading_time = max(1, words // 200)  # ~200 words per minute
+            
+            # Basic document type detection
+            doc_type = "Text Document"
+            lower_text = text.lower()
+            
+            if any(word in lower_text for word in ['resume', 'cv', 'experience', 'education', 'skills']):
+                doc_type = "Resume/CV"
+            elif any(word in lower_text for word in ['report', 'analysis', 'study', 'research']):
+                doc_type = "Report"
+            elif any(word in lower_text for word in ['article', 'news', 'story']):
+                doc_type = "Article"
+            elif any(word in lower_text for word in ['manual', 'guide', 'instructions', 'tutorial']):
+                doc_type = "Guide/Manual"
+            
+            # Basic tone detection
+            tone = "Neutral"
+            positive_words = ['excellent', 'great', 'good', 'positive', 'successful', 'achieved']
+            negative_words = ['poor', 'bad', 'failed', 'negative', 'unsuccessful', 'problem']
+            
+            positive_count = sum(1 for word in positive_words if word in lower_text)
+            negative_count = sum(1 for word in negative_words if word in lower_text)
+            
+            if positive_count > negative_count + 2:
+                tone = "Positive"
+            elif negative_count > positive_count + 2:
+                tone = "Negative"
+            
+            # Extract basic topics (most frequent meaningful words)
+            word_freq = self._get_word_frequencies(text)
+            top_words = sorted(word_freq.items(), key=lambda x: x[1], reverse=True)[:5]
+            main_topics = [word.title() for word, freq in top_words if len(word) > 3]
+            
+            return {
+                'actual_word_count': words,
+                'estimated_reading_time_minutes': reading_time,
+                'main_topics': main_topics,
+                'document_type': doc_type,
+                'tone': tone
+            }
+            
+        except Exception as e:
+            logging.error(f"Fallback metadata generation failed: {str(e)}")
             return {
                 'actual_word_count': len(text.split()),
                 'estimated_reading_time_minutes': max(1, len(text.split()) // 200),
