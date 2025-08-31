@@ -140,11 +140,26 @@ document.addEventListener('DOMContentLoaded', function() {
         // Create alert element
         const alert = document.createElement('div');
         alert.className = `alert alert-${type === 'error' ? 'danger' : 'info'} alert-dismissible fade show`;
-        alert.innerHTML = `
-            <i data-feather="${type === 'error' ? 'alert-circle' : 'info'}" class="me-2"></i>
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        `;
+        
+        // Create icon element safely
+        const icon = document.createElement('i');
+        icon.setAttribute('data-feather', type === 'error' ? 'alert-circle' : 'info');
+        icon.className = 'me-2';
+        
+        // Create message text safely
+        const messageText = document.createTextNode(message);
+        
+        // Create close button safely
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn-close';
+        closeBtn.setAttribute('data-bs-dismiss', 'alert');
+        closeBtn.setAttribute('aria-label', 'Close');
+        
+        // Append elements safely
+        alert.appendChild(icon);
+        alert.appendChild(messageText);
+        alert.appendChild(closeBtn);
 
         // Insert alert before the upload form
         const container = document.querySelector('.container');
@@ -243,12 +258,22 @@ function showToast(message, type = 'success') {
     toast.setAttribute('aria-live', 'assertive');
     toast.setAttribute('aria-atomic', 'true');
     
-    toast.innerHTML = `
-        <div class="toast-body">
-            <i data-feather="${type === 'success' ? 'check' : 'alert-circle'}" class="me-2 text-${type}"></i>
-            ${message}
-        </div>
-    `;
+    // Create toast body safely
+    const toastBody = document.createElement('div');
+    toastBody.className = 'toast-body';
+    
+    // Create icon element safely  
+    const icon = document.createElement('i');
+    icon.setAttribute('data-feather', type === 'success' ? 'check' : 'alert-circle');
+    icon.className = `me-2 text-${type}`;
+    
+    // Create message text safely
+    const messageText = document.createTextNode(message);
+    
+    // Append elements safely
+    toastBody.appendChild(icon);
+    toastBody.appendChild(messageText);
+    toast.appendChild(toastBody);
     
     toastContainer.appendChild(toast);
     
