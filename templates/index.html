@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document Summary Assistant</title>
+    <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/feather-icons/4.29.0/feather.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="container my-5">
+        <!-- Header -->
+        <div class="text-center mb-5">
+            <h1 class="display-4 mb-3">
+                <i data-feather="file-text" class="me-3"></i>
+                Document Summary Assistant
+            </h1>
+            <p class="lead text-muted">
+                Upload PDF files or images to generate intelligent summaries with AI
+            </p>
+        </div>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="row justify-content-center mb-4">
+                    <div class="col-lg-8">
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ 'danger' if category == 'error' else 'info' }} alert-dismissible fade show" role="alert">
+                                <i data-feather="{{ 'alert-circle' if category == 'error' else 'info' }}" class="me-2"></i>
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Upload Form -->
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i data-feather="upload" class="me-2"></i>
+                            Upload Document
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="uploadForm" action="{{ url_for('upload_file') }}" method="post" enctype="multipart/form-data">
+                            <!-- File Upload Area -->
+                            <div class="mb-4">
+                                <label for="file" class="form-label">Choose Document</label>
+                                <div id="dropZone" class="drop-zone border-2 border-dashed rounded p-5 text-center">
+                                    <div id="dropZoneContent">
+                                        <i data-feather="upload-cloud" size="48" class="text-muted mb-3"></i>
+                                        <h6 class="mb-2">Drag and drop your file here</h6>
+                                        <p class="text-muted mb-3">or</p>
+                                        <input type="file" class="form-control" id="file" name="file" 
+                                               accept=".pdf,.png,.jpg,.jpeg,.tiff,.bmp" required>
+                                        <small class="text-muted mt-2 d-block">
+                                            Supported formats: PDF, PNG, JPG, JPEG, TIFF, BMP (Max: 16MB)
+                                        </small>
+                                    </div>
+                                    <div id="filePreview" class="d-none">
+                                        <div class="d-flex align-items-center justify-content-center">
+                                            <i data-feather="file" class="me-2"></i>
+                                            <span id="fileName"></span>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" id="removeFile">
+                                                <i data-feather="x"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Summary Length Options -->
+                            <div class="mb-4">
+                                <label class="form-label">Summary Length</label>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="summary_length" 
+                                                   id="short" value="short">
+                                            <label class="form-check-label" for="short">
+                                                <strong>Short</strong>
+                                                <small class="d-block text-muted">50-100 words, key points only</small>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="summary_length" 
+                                                   id="medium" value="medium" checked>
+                                            <label class="form-check-label" for="medium">
+                                                <strong>Medium</strong>
+                                                <small class="d-block text-muted">150-250 words, balanced detail</small>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" name="summary_length" 
+                                                   id="long" value="long">
+                                            <label class="form-check-label" for="long">
+                                                <strong>Long</strong>
+                                                <small class="d-block text-muted">300-500 words, comprehensive</small>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Submit Button -->
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
+                                    <span id="submitText">
+                                        <i data-feather="zap" class="me-2"></i>
+                                        Generate Summary
+                                    </span>
+                                    <span id="loadingText" class="d-none">
+                                        <div class="spinner-border spinner-border-sm me-2" role="status">
+                                            <span class="visually-hidden">Loading...</span>
+                                        </div>
+                                        Processing Document...
+                                    </span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Features Info -->
+                <div class="row mt-5">
+                    <div class="col-md-4 text-center mb-4">
+                        <div class="feature-icon mb-3">
+                            <i data-feather="file-text" size="32"></i>
+                        </div>
+                        <h6>PDF Support</h6>
+                        <p class="text-muted small">Extract text from PDF documents while preserving formatting</p>
+                    </div>
+                    <div class="col-md-4 text-center mb-4">
+                        <div class="feature-icon mb-3">
+                            <i data-feather="eye" size="32"></i>
+                        </div>
+                        <h6>OCR Technology</h6>
+                        <p class="text-muted small">Convert scanned documents and images to text automatically</p>
+                    </div>
+                    <div class="col-md-4 text-center mb-4">
+                        <div class="feature-icon mb-3">
+                            <i data-feather="cpu" size="32"></i>
+                        </div>
+                        <h6>AI-Powered</h6>
+                        <p class="text-muted small">Generate intelligent summaries with key points extraction</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <script src="{{ url_for('static', filename='js/upload.js') }}"></script>
+    <script>
+        // Initialize Feather Icons
+        feather.replace();
+    </script>
+</body>
+</html>

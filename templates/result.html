@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Summary Results - Document Summary Assistant</title>
+    <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/feather-icons/4.29.0/feather.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="container my-5">
+        <!-- Header with back button -->
+        <div class="d-flex align-items-center mb-4">
+            <a href="{{ url_for('index') }}" class="btn btn-outline-secondary me-3">
+                <i data-feather="arrow-left" class="me-2"></i>
+                New Document
+            </a>
+            <div>
+                <h1 class="h3 mb-1">Summary Results</h1>
+                <p class="text-muted mb-0">
+                    <i data-feather="file" class="me-1"></i>
+                    {{ original_filename }}
+                </p>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Main Summary -->
+            <div class="col-lg-8 mb-4">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i data-feather="file-text" class="me-2"></i>
+                            Summary
+                            <span class="badge bg-secondary ms-2">{{ summary_length.title() }}</span>
+                        </h5>
+                        <button class="btn btn-sm btn-outline-primary" onclick="copySummary()">
+                            <i data-feather="copy" class="me-1"></i>
+                            Copy
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div id="summaryText" class="summary-text">
+                            {{ summary_data.main_summary }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Key Points -->
+                {% if summary_data.key_points %}
+                <div class="card mt-4">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i data-feather="list" class="me-2"></i>
+                            Key Points
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <ul class="list-unstyled key-points-list">
+                            {% for point in summary_data.key_points %}
+                            <li class="mb-2">
+                                <i data-feather="check-circle" class="text-success me-2"></i>
+                                {{ point }}
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Sidebar with metadata and actions -->
+            <div class="col-lg-4">
+                <!-- Document Metadata -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h6 class="card-title mb-0">
+                            <i data-feather="info" class="me-2"></i>
+                            Document Info
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-6">
+                                <div class="text-center">
+                                    <div class="h4 mb-1">{{ summary_data.metadata.actual_word_count }}</div>
+                                    <small class="text-muted">Words</small>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="text-center">
+                                    <div class="h4 mb-1">{{ summary_data.metadata.estimated_reading_time_minutes }}</div>
+                                    <small class="text-muted">Min Read</small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        {% if summary_data.metadata.document_type != 'Unknown' %}
+                        <hr>
+                        <div class="mb-2">
+                            <strong>Type:</strong> {{ summary_data.metadata.document_type }}
+                        </div>
+                        {% endif %}
+                        
+                        {% if summary_data.metadata.tone != 'Unknown' %}
+                        <div class="mb-2">
+                            <strong>Tone:</strong> {{ summary_data.metadata.tone }}
+                        </div>
+                        {% endif %}
+
+                        {% if summary_data.metadata.main_topics %}
+                        <div>
+                            <strong>Topics:</strong>
+                            <div class="mt-1">
+                                {% for topic in summary_data.metadata.main_topics %}
+                                <span class="badge bg-info me-1 mb-1">{{ topic }}</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="card">
+                    <div class="card-header">
+                        <h6 class="card-title mb-0">
+                            <i data-feather="download" class="me-2"></i>
+                            Actions
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-outline-primary" onclick="downloadSummary()">
+                                <i data-feather="download" class="me-2"></i>
+                                Download Summary
+                            </button>
+                            <button class="btn btn-outline-secondary" onclick="copyFullResults()">
+                                <i data-feather="copy" class="me-2"></i>
+                                Copy All Results
+                            </button>
+                            <button class="btn btn-outline-info" data-bs-toggle="collapse" data-bs-target="#originalText">
+                                <i data-feather="eye" class="me-2"></i>
+                                View Original Text
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Original Text (Collapsible) -->
+        <div class="collapse mt-4" id="originalText">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="card-title mb-0">
+                        <i data-feather="file-text" class="me-2"></i>
+                        Original Extracted Text
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="original-text" style="max-height: 400px; overflow-y: auto;">
+                        {{ extracted_text }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast for notifications -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div id="copyToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-body">
+                <i data-feather="check" class="me-2 text-success"></i>
+                Copied to clipboard!
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <script>
+        // Initialize Feather Icons
+        feather.replace();
+
+        // Copy functions
+        function copySummary() {
+            const summaryText = document.getElementById('summaryText').innerText;
+            copyToClipboard(summaryText);
+        }
+
+        function copyFullResults() {
+            const summary = document.getElementById('summaryText').innerText;
+            const keyPoints = Array.from(document.querySelectorAll('.key-points-list li'))
+                .map(li => '• ' + li.innerText.replace(/^\s*\S+\s*/, ''))
+                .join('\n');
+            
+            const fullText = `Document Summary:\n\n${summary}\n\nKey Points:\n${keyPoints}`;
+            copyToClipboard(fullText);
+        }
+
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                showToast();
+            }).catch(err => {
+                console.error('Failed to copy: ', err);
+                // Fallback for older browsers
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+                showToast();
+            });
+        }
+
+        function downloadSummary() {
+            const summary = document.getElementById('summaryText').innerText;
+            const keyPoints = Array.from(document.querySelectorAll('.key-points-list li'))
+                .map(li => '• ' + li.innerText.replace(/^\s*\S+\s*/, ''))
+                .join('\n');
+            
+            const content = `Document Summary\n==================\n\nFile: {{ original_filename }}\nSummary Length: {{ summary_length.title() }}\nGenerated: ${new Date().toLocaleString()}\n\nSummary:\n${summary}\n\nKey Points:\n${keyPoints}`;
+            
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'document_summary.txt';
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        }
+
+        function showToast() {
+            const toastElement = document.getElementById('copyToast');
+            const toast = new bootstrap.Toast(toastElement);
+            toast.show();
+        }
+    </script>
+</body>
+</html>
