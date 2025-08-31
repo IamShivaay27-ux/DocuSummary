@@ -189,7 +189,19 @@ document.addEventListener('DOMContentLoaded', function() {
     // Add file size to preview
     function updateFilePreview(file) {
         const sizeText = formatFileSize(file.size);
-        fileName.innerHTML = `${file.name} <small class="text-muted">(${sizeText})</small>`;
+        
+        // Clear existing content safely
+        fileName.textContent = '';
+        
+        // Create filename text safely
+        const fileNameText = document.createTextNode(file.name);
+        fileName.appendChild(fileNameText);
+        
+        // Create size element safely
+        const sizeElement = document.createElement('small');
+        sizeElement.className = 'text-muted';
+        sizeElement.textContent = ` (${sizeText})`;
+        fileName.appendChild(sizeElement);
     }
 
     // Enhanced file preview with size
