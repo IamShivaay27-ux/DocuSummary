@@ -4,6 +4,7 @@ from PIL import Image
 import pytesseract
 import PyPDF2
 from io import BytesIO
+from pdf2image import convert_from_path
 
 class DocumentProcessor:
     """Handle text extraction from PDFs and images using OCR"""
@@ -88,11 +89,40 @@ class DocumentProcessor:
             str: Extracted text using OCR
         """
         try:
-            # This is a simplified approach - in production, you might want to use
-            # pdf2image library to convert PDF pages to images first
-            # For now, we'll raise an exception to indicate OCR on PDF is not implemented
-            raise Exception("OCR extraction from PDF requires additional setup (pdf2image library)")
+            # Convert PDF pages to images
+            logging.info(f"Converting PDF to images for OCR: {filepath}")
+            images = convert_from_path(filepath, dpi=300, fmt='jpeg')
+            
+            if not images:
+                raise Exception("Failed to convert PDF pages to images")
+            
+            extracted_text = ""
+            
+            # Process each page
+            for page_num, image in enumerate(images, 1):
+                logging.info(f"Processing page {page_num} with OCR")
+                
+                # Convert to RGB if necessary
+                if image.mode != 'RGB':
+                    image = image.convert('RGB')
+                
+                # Extract text using tesseract
+                page_text = pytesseract.image_to_string(
+                    image,
+                    config='--psm 3 --oem 3'  # Page segmentation mode 3, OCR engine mode 3
+                )
+                
+                if page_text.strip():
+                    extracted_text += f"Page {page_num}:\n{page_text.strip()}\n\n"
+            
+            if not extracted_text.strip():
+                raise Exception("No text could be detected in the PDF using OCR")
+            
+            logging.info(f"Successfully extracted text from {len(images)} PDF pages using OCR")
+            return extracted_text.strip()
+            
         except Exception as e:
+            logging.error(f"PDF OCR extraction error: {str(e)}")
             raise Exception(f"PDF OCR extraction failed: {str(e)}")
     
     def _extract_from_image(self, filepath):
